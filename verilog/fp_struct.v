@@ -1,14 +1,4 @@
 `timescale 1ms/1us
-// Final Project Praktikum Rangkaian Digital
-// Counter 2 bit + decoder 7 segment
-// Urutan tampilan: 3A, b7, 0F, 9C (berulang)
-//
-// Rangkaian dibuat per IC sesuai wiring di breadboard/PCB:
-// U1 = 74HC74, U2 = 74HC32, U3 = 74HC08, U4 = 74HC86
-// Nama port pX artinya pin nomor X pada IC.
-
-// 74HC74, dual D flip-flop (aktif di rising edge)
-// pin 1 dan 13 = CLR (aktif low), pin 4 dan 10 = PRE (aktif low)
 module ic7474(
     input  p1, p2, p3, p4,
     output reg p5,
@@ -20,7 +10,6 @@ module ic7474(
     assign p6 = ~p5;
     assign p8 = ~p9;
 
-    // flip flop 1
     always @(posedge p3 or negedge p1 or negedge p4) begin
         if (!p1)
             p5 <= 1'b0;
@@ -30,7 +19,6 @@ module ic7474(
             p5 <= p2;
     end
 
-    // flip flop 2
     always @(posedge p11 or negedge p13 or negedge p10) begin
         if (!p13)
             p9 <= 1'b0;
@@ -68,9 +56,6 @@ module ic7486(input p1, p2, p4, p5, p9, p10, p12, p13,
     assign p11 = p12 ^ p13;
 endmodule
 
-// Rangkaian utama
-// CLK dari NE555, RST_n cuma dipakai waktu simulasi (di hardware CLR ke VCC)
-// DISP1 dan DISP2 urutannya {a,b,c,d,e,f,g}, aktif high (common cathode)
 module fp_rdig(
     input  CLK,
     input  RST_n,
@@ -87,8 +72,6 @@ module fp_rdig(
     wire X1, X2, F1, G1, D2, E1;
     wire nc1, nc2, nc3, nc4, nc5, nc6;  // output gerbang yang tidak dipakai
 
-    // counter ripple 2 bit
-    // FF1 toggle tiap clock (D dari Q0'), FF2 di-clock dari Q0'
     ic7474 U1 (
         .p1(RST_n), .p2(Q0n), .p3(CLK), .p4(vcc),
         .p5(Q0), .p6(Q0n), .p8(Q1n), .p9(Q1),
