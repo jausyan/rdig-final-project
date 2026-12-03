@@ -1,74 +1,131 @@
 `timescale 1ms/1us
-// =====================================================================
-// FP RDIG Gasal 2026/2027 - Counter 2-bit (74HC74) + decoder 7-segment
-// Tampilan: 3A -> b7 -> 0F -> 9C
-// Model struktural per IC, nomor pin sesuai wiring.md
-// =====================================================================
+// Final Project Praktikum Rangkaian Digital
+// Counter 2 bit + decoder 7 segment
+// Urutan tampilan: 3A, b7, 0F, 9C (berulang)
+//
+// Rangkaian dibuat per IC sesuai wiring di breadboard/PCB:
+// U1 = 74HC74, U2 = 74HC32, U3 = 74HC08, U4 = 74HC86
+// Nama port pX artinya pin nomor X pada IC.
 
-// ---------- 74HC74: dual D flip-flop, positive edge, /PRE & /CLR aktif-low
+// 74HC74, dual D flip-flop (aktif di rising edge)
+// pin 1 dan 13 = CLR (aktif low), pin 4 dan 10 = PRE (aktif low)
 module ic7474(
-  input  p1_CLR1_n, p2_D1, p3_CLK1, p4_PRE1_n,
-  output reg p5_Q1, output p6_Q1_n,
-  output p8_Q2_n, output reg p9_Q2,
-  input  p10_PRE2_n, p11_CLK2, p12_D2, p13_CLR2_n);
-  assign p6_Q1_n = ~p5_Q1;
-  assign p8_Q2_n = ~p9_Q2;
-  always @(posedge p3_CLK1 or negedge p1_CLR1_n or negedge p4_PRE1_n)
-    if (!p1_CLR1_n) p5_Q1 <= 1'b0; else if (!p4_PRE1_n) p5_Q1 <= 1'b1; else p5_Q1 <= p2_D1;
-  always @(posedge p11_CLK2 or negedge p13_CLR2_n or negedge p10_PRE2_n)
-    if (!p13_CLR2_n) p9_Q2 <= 1'b0; else if (!p10_PRE2_n) p9_Q2 <= 1'b1; else p9_Q2 <= p12_D2;
+    input  p1, p2, p3, p4,
+    output reg p5,
+    output p6,
+    output p8,
+    output reg p9,
+    input  p10, p11, p12, p13
+);
+    assign p6 = ~p5;
+    assign p8 = ~p9;
+
+    // flip flop 1
+    always @(posedge p3 or negedge p1 or negedge p4) begin
+        if (!p1)
+            p5 <= 1'b0;
+        else if (!p4)
+            p5 <= 1'b1;
+        else
+            p5 <= p2;
+    end
+
+    // flip flop 2
+    always @(posedge p11 or negedge p13 or negedge p10) begin
+        if (!p13)
+            p9 <= 1'b0;
+        else if (!p10)
+            p9 <= 1'b1;
+        else
+            p9 <= p12;
+    end
 endmodule
 
-// ---------- 74HC32 / 74HC08 / 74HC86: quad 2-input gate (pinout sama)
-// gate1: 1,2->3  gate2: 4,5->6  gate3: 9,10->8  gate4: 12,13->11
-module ic7432(input p1,p2,p4,p5,p9,p10,p12,p13, output p3,p6,p8,p11);
-  or  (p3,p1,p2); or  (p6,p4,p5); or  (p8,p9,p10); or  (p11,p12,p13);
-endmodule
-module ic7408(input p1,p2,p4,p5,p9,p10,p12,p13, output p3,p6,p8,p11);
-  and (p3,p1,p2); and (p6,p4,p5); and (p8,p9,p10); and (p11,p12,p13);
-endmodule
-module ic7486(input p1,p2,p4,p5,p9,p10,p12,p13, output p3,p6,p8,p11);
-  xor (p3,p1,p2); xor (p6,p4,p5); xor (p8,p9,p10); xor (p11,p12,p13);
+// 74HC32, 4 gerbang OR 2 input
+module ic7432(input p1, p2, p4, p5, p9, p10, p12, p13,
+              output p3, p6, p8, p11);
+    assign p3  = p1 | p2;
+    assign p6  = p4 | p5;
+    assign p8  = p9 | p10;
+    assign p11 = p12 | p13;
 endmodule
 
-// ---------- Rangkaian lengkap (clock 555 jadi input CLK)
-// seg = {A,B,C,D,E,F,G}, aktif-high (7-seg common cathode)
-module fp_rdig(input CLK, input RST_n,        // RST_n hanya untuk simulasi (/CLR); di hardware ke +5V
-               output [6:0] DISP1, DISP2,
-               output LED_CLK, LED_Q0, LED_Q1);
-  supply1 VCC; supply0 GND;
-  wire Q0, Q0n, Q1, Q1n;                       // net counter
-  wire X1, X2, F1, G1, D2, E1;                 // net decoder
-  wire nc3,nc6,nc8,nc11, na6,na8,na11, nx6,nx8,nx11;
+// 74HC08, 4 gerbang AND 2 input
+module ic7408(input p1, p2, p4, p5, p9, p10, p12, p13,
+              output p3, p6, p8, p11);
+    assign p3  = p1 & p2;
+    assign p6  = p4 & p5;
+    assign p8  = p9 & p10;
+    assign p11 = p12 & p13;
+endmodule
 
-  // U1 - 74HC74 counter ripple: FF1 toggle (D=Q0n), FF2 di-clock Q0n, D=Q1n
-  ic7474 U1(.p1_CLR1_n(RST_n), .p2_D1(Q0n), .p3_CLK1(CLK), .p4_PRE1_n(VCC),
-            .p5_Q1(Q0), .p6_Q1_n(Q0n), .p8_Q2_n(Q1n), .p9_Q2(Q1),
-            .p10_PRE2_n(VCC), .p11_CLK2(Q0n), .p12_D2(Q1n), .p13_CLR2_n(RST_n));
+// 74HC86, 4 gerbang XOR 2 input
+module ic7486(input p1, p2, p4, p5, p9, p10, p12, p13,
+              output p3, p6, p8, p11);
+    assign p3  = p1 ^ p2;
+    assign p6  = p4 ^ p5;
+    assign p8  = p9 ^ p10;
+    assign p11 = p12 ^ p13;
+endmodule
 
-  // U2 - 74HC32: X1=Q1+Q0n, F1=Q1+Q0, G1=Q1n+Q0, X2=Q1+Q0n
-  ic7432 U2(.p1(Q1), .p2(Q0n), .p3(X1),
-            .p4(Q1), .p5(Q0),  .p6(F1),
-            .p9(Q1n), .p10(Q0), .p8(G1),
-            .p12(Q1), .p13(Q0n), .p11(X2));
+// Rangkaian utama
+// CLK dari NE555, RST_n cuma dipakai waktu simulasi (di hardware CLR ke VCC)
+// DISP1 dan DISP2 urutannya {a,b,c,d,e,f,g}, aktif high (common cathode)
+module fp_rdig(
+    input  CLK,
+    input  RST_n,
+    output [6:0] DISP1,
+    output [6:0] DISP2,
+    output LED_CLK,
+    output LED_Q0,
+    output LED_Q1
+);
+    wire vcc = 1'b1;
+    wire gnd = 1'b0;
 
-  // U3 - 74HC08: D2=Q1.Q0 (gerbang lain input ke GND)
-  ic7408 U3(.p1(Q1), .p2(Q0), .p3(D2),
-            .p4(GND), .p5(GND), .p6(na6), .p9(GND), .p10(GND), .p8(na8),
-            .p12(GND), .p13(GND), .p11(na11));
+    wire Q0, Q0n, Q1, Q1n;
+    wire X1, X2, F1, G1, D2, E1;
+    wire nc1, nc2, nc3, nc4, nc5, nc6;  // output gerbang yang tidak dipakai
 
-  // U4 - 74HC86: E1=Q1 xor Q0 (gerbang lain input ke GND)
-  ic7486 U4(.p1(Q1), .p2(Q0), .p3(E1),
-            .p4(GND), .p5(GND), .p6(nx6), .p9(GND), .p10(GND), .p8(nx8),
-            .p12(GND), .p13(GND), .p11(nx11));
+    // counter ripple 2 bit
+    // FF1 toggle tiap clock (D dari Q0'), FF2 di-clock dari Q0'
+    ic7474 U1 (
+        .p1(RST_n), .p2(Q0n), .p3(CLK), .p4(vcc),
+        .p5(Q0), .p6(Q0n), .p8(Q1n), .p9(Q1),
+        .p10(vcc), .p11(Q0n), .p12(Q1n), .p13(RST_n)
+    );
 
-  // Display 1 (digit kiri): A=X1 B=X1 C=VCC D=VCC E=E1 F=F1 G=G1
-  assign DISP1 = {X1, X1, VCC, VCC, E1, F1, G1};
-  // Display 2 (digit kanan): A=VCC B=Q1n C=Q1n D=D2 E=X2 F=X2 G=Q0n
-  assign DISP2 = {VCC, Q1n, Q1n, D2, X2, X2, Q0n};
+    // OR: X1 = Q1+Q0', F1 = Q1+Q0, G1 = Q1'+Q0, X2 = Q1+Q0'
+    ic7432 U2 (
+        .p1(Q1),  .p2(Q0n),  .p3(X1),
+        .p4(Q1),  .p5(Q0),   .p6(F1),
+        .p9(Q1n), .p10(Q0),  .p8(G1),
+        .p12(Q1), .p13(Q0n), .p11(X2)
+    );
 
-  // LED indikator
-  assign LED_CLK = CLK;
-  assign LED_Q0  = Q0;
-  assign LED_Q1  = Q1;
+    // AND: D2 = Q1.Q0, sisa input di-ground
+    ic7408 U3 (
+        .p1(Q1),   .p2(Q0),   .p3(D2),
+        .p4(gnd),  .p5(gnd),  .p6(nc1),
+        .p9(gnd),  .p10(gnd), .p8(nc2),
+        .p12(gnd), .p13(gnd), .p11(nc3)
+    );
+
+    // XOR: E1 = Q1 xor Q0, sisa input di-ground
+    ic7486 U4 (
+        .p1(Q1),   .p2(Q0),   .p3(E1),
+        .p4(gnd),  .p5(gnd),  .p6(nc4),
+        .p9(gnd),  .p10(gnd), .p8(nc5),
+        .p12(gnd), .p13(gnd), .p11(nc6)
+    );
+
+    // display 1 (kiri): a=X1 b=X1 c=1 d=1 e=E1 f=F1 g=G1
+    assign DISP1 = {X1, X1, vcc, vcc, E1, F1, G1};
+    // display 2 (kanan): a=1 b=Q1' c=Q1' d=D2 e=X2 f=X2 g=Q0'
+    assign DISP2 = {vcc, Q1n, Q1n, D2, X2, X2, Q0n};
+
+    // LED indikator
+    assign LED_CLK = CLK;
+    assign LED_Q0  = Q0;
+    assign LED_Q1  = Q1;
 endmodule

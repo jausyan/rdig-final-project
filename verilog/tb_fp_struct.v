@@ -1,42 +1,74 @@
 `timescale 1ms/1us
+// Testbench untuk fp_rdig
+// Clock 1 Hz (periode 1000 ms) sebagai pengganti NE555
+
 module tb_fp_rdig;
-  reg CLK = 0, RST_n = 0;
-  wire [6:0] DISP1, DISP2;
-  wire LED_CLK, LED_Q0, LED_Q1;
+    reg CLK = 0;
+    reg RST_n = 0;
+    wire [6:0] DISP1, DISP2;
+    wire LED_CLK, LED_Q0, LED_Q1;
 
-  fp_rdig dut(.CLK(CLK), .RST_n(RST_n), .DISP1(DISP1), .DISP2(DISP2),
-              .LED_CLK(LED_CLK), .LED_Q0(LED_Q0), .LED_Q1(LED_Q1));
+    fp_rdig uut (
+        .CLK(CLK), .RST_n(RST_n),
+        .DISP1(DISP1), .DISP2(DISP2),
+        .LED_CLK(LED_CLK), .LED_Q0(LED_Q0), .LED_Q1(LED_Q1)
+    );
 
-  always #500 CLK = ~CLK;                       // clock 1 Hz (pengganti NE555)
+    always #500 CLK = ~CLK;
 
-  function [7:0] ch(input [6:0] s);             // {A..G} -> karakter
-    case (s)
-      7'b1111110: ch = "0";  7'b1111001: ch = "3";
-      7'b1110000: ch = "7";  7'b1111011: ch = "9";
-      7'b1110111: ch = "A";  7'b0011111: ch = "b";
-      7'b1001110: ch = "C";  7'b1000111: ch = "F";
-      default:    ch = "?";
-    endcase
-  endfunction
+    // ubah pola segmen {a..g} jadi karakter supaya gampang dibaca
+    function [7:0] seg2char;
+        input [6:0] s;
+        begin
+            case (s)
+                7'b1111110: seg2char = "0";
+                7'b1111001: seg2char = "3";
+                7'b1110000: seg2char = "7";
+                7'b1111011: seg2char = "9";
+                7'b1110111: seg2char = "A";
+                7'b0011111: seg2char = "b";
+                7'b1001110: seg2char = "C";
+                7'b1000111: seg2char = "F";
+                default:    seg2char = "?";
+            endcase
+        end
+    endfunction
 
-  reg [15:0] expct [0:3];
-  integer i, err = 0;
-  initial begin
-    expct[0] = "3A"; expct[1] = "b7"; expct[2] = "0F"; expct[3] = "9C";
-    $dumpfile("fp_rdig.vcd");
-    $dumpvars(0, tb_fp_rdig);
-    #100 RST_n = 1;                              // lepas reset -> mulai dari 00
-    $display(" clk | Q1 Q0 | DISP1   DISP2   | tampil | cek");
-    for (i = 0; i < 8; i = i + 1) begin
-      #10;
-      $display("  %0d  |  %b  %b | %b %b |   %s%s   | %s", i, LED_Q1, LED_Q0,
-               DISP1, DISP2, ch(DISP1), ch(DISP2),
-               ({ch(DISP1), ch(DISP2)} === expct[i%4]) ? "OK" : "SALAH");
-      if ({ch(DISP1), ch(DISP2)} !== expct[i%4]) err = err + 1;
-      @(posedge CLK);
+    reg [15:0] harapan [0:3];
+    integer i;
+    integer salah = 0;
+
+    initial begin
+        harapan[0] = "3A";
+        harapan[1] = "b7";
+        harapan[2] = "0F";
+        harapan[3] = "9C";
+
+        $dumpfile("fp_rdig.vcd");
+        $dumpvars(0, tb_fp_rdig);
+
+        // reset dulu supaya mulai dari 00
+        #100 RST_n = 1;
+
+        $display("clk  Q1 Q0  DISP1    DISP2    tampil  cek");
+        for (i = 0; i < 8; i = i + 1) begin
+            #10;
+            if ({seg2char(DISP1), seg2char(DISP2)} == harapan[i % 4])
+                $display("%2d   %b  %b   %b  %b  %s%s      OK",
+                         i, LED_Q1, LED_Q0, DISP1, DISP2, seg2char(DISP1), seg2char(DISP2));
+            else begin
+                $display("%2d   %b  %b   %b  %b  %s%s      SALAH",
+                         i, LED_Q1, LED_Q0, DISP1, DISP2, seg2char(DISP1), seg2char(DISP2));
+                salah = salah + 1;
+            end
+            @(posedge CLK);
+        end
+
+        if (salah == 0)
+            $display("Hasil: semua state sesuai (3A, b7, 0F, 9C)");
+        else
+            $display("Hasil: ada %0d state yang tidak sesuai", salah);
+
+        $finish;
     end
-    if (err == 0) $display("PASS: urutan 3A -> b7 -> 0F -> 9C sesuai");
-    else          $display("FAIL: %0d state tidak sesuai", err);
-    $finish;
-  end
 endmodule
