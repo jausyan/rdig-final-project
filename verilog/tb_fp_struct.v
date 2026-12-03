@@ -1,6 +1,4 @@
 `timescale 1ms/1us
-// Testbench untuk fp_rdig
-// Clock 1 Hz (periode 1000 ms) sebagai pengganti NE555
 
 module tb_fp_rdig;
     reg CLK = 0;
