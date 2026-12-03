@@ -9,3 +9,12 @@
 ```
 iverilog -o sim fp_struct.v tb_fp_struct.v && vvp sim
 ```
+
+## Sintesis RTL
+
+- `rtl_fp_rdig.png`: skema hasil sintesis RTL (Yosys) top module `fp_rdig`.
+- `rtl_stat.txt`: statistik sel: 2 DFF ($adff), 2 NOT, 3 OR, 1 AND, 1 XOR. X1 dan X2 (Q1 + Q0') digabung otomatis jadi satu OR.
+
+```
+yosys -p "read_verilog fp_struct.v; hierarchy -top fp_rdig; proc; flatten; opt; stat; show -format png -prefix rtl_fp_rdig fp_rdig"
+```
