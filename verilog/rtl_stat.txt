@@ -1,0 +1,7 @@
+   Number of cells:                  9
+     $adff                           2
+     $and                            1
+     $not                            2
+     $or                             3
+     $xor                            1
+
